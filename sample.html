@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Form Validation (JS + DOM)</title>
+  <style>
+    :root{--bg:#f7f7fb;--card:#ffffff;--accent:#4f46e5;--danger:#ef4444;--muted:#6b7280;}
+    *{box-sizing:border-box;font-family:Inter,system-ui,Arial,Helvetica,sans-serif}
+    body{margin:0;background:var(--bg);display:flex;min-height:100vh;align-items:center;justify-content:center;padding:24px}
+    .card{width:100%;max-width:720px;background:var(--card);border-radius:12px;box-shadow:0 6px 30px rgba(15,23,42,0.06);padding:28px}
+    h1{margin:0 0 8px;font-size:20px}
+    p.lead{margin:0 0 18px;color:var(--muted);font-size:14px}
+    form{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+    label{display:block;font-size:13px;margin-bottom:6px;color:#111827}
+    .field{display:flex;flex-direction:column}
+    input,select{padding:10px 12px;border:1px solid #e5e7eb;border-radius:8px;font-size:14px}
+    .full{grid-column:1/-1}
+    .hint{font-size:12px;color:var(--muted);margin-top:6px}
+    .error{border-color:var(--danger)!important;box-shadow:0 0 0 3px rgba(239,68,68,0.08)}
+    .errorMsg{color:var(--danger);font-size:12px;margin-top:6px}
+    .successMsg{color:green;font-size:14px;margin-top:6px}
+    button{grid-column:1/-1;padding:10px 14px;border-radius:10px;background:var(--accent);color:#fff;border:0;font-weight:600;cursor:pointer}
+    small.note{display:block;margin-top:8px;color:var(--muted);font-size:12px}
+  </style>
+</head>
+<body>
+  <div class="card" role="region" aria-labelledby="formTitle">
+    <h1 id="formTitle">Signup form — JS DOM Validation</h1>
+    <p class="lead">Example: required fields, email, password strength, confirm password, phone and live validation.</p>
+
+    <form id="signupForm" novalidate>
+      <!-- Row 1 -->
+      <div class="field">
+        <label for="firstName">First name *</label>
+        <input id="firstName" name="firstName" type="text" autocomplete="given-name" required />
+        <div class="errorMsg" id="firstNameError" aria-live="polite"></div>
+      </div>
+
+      <div class="field">
+        <label for="lastName">Last name</label>
+        <input id="lastName" name="lastName" type="text" autocomplete="family-name" />
+      </div>
+
+      <!-- Row 2 -->
+      <div class="field full">
+        <label for="email">Email *</label>
+        <input id="email" name="email" type="email" autocomplete="email" required />
+        <div class="errorMsg" id="emailError" aria-live="polite"></div>
+      </div>
+
+      <!-- Row 3 -->
+      <div class="field">
+        <label for="phone">Phone (10 digits) *</label>
+        <input id="phone" name="phone" inputmode="numeric" maxlength="10" placeholder="9876543210" required />
+        <div class="errorMsg" id="phoneError" aria-live="polite"></div>
+      </div>
+
+      <div class="field">
+        <label for="age">Age *</label>
+        <input id="age" name="age" type="number" min="13" max="120" required />
+        <div class="errorMsg" id="ageError" aria-live="polite"></div>
+      </div>
+
+      <!-- Row 4 -->
+      <div class="field">
+        <label for="password">Password *</label>
+        <input id="password" name="password" type="password" minlength="8" required />
+        <div class="hint">Min 8 chars, 1 uppercase, 1 number, 1 special char.</div>
+        <div class="errorMsg" id="passwordError" aria-live="polite"></div>
+      </div>
+
+      <div class="field">
+        <label for="confirmPassword">Confirm password *</label>
+        <input id="confirmPassword" name="confirmPassword" type="password" required />
+        <div class="errorMsg" id="confirmPasswordError" aria-live="polite"></div>
+      </div>
+
+      <!-- Row 5 -->
+      <div class="field full">
+        <label for="country">Country</label>
+        <select id="country" name="country">
+          <option value="">Select country (optional)</option>
+          <option value="IN">India</option>
+          <option value="US">United States</option>
+          <option value="GB">United Kingdom</option>
+          <option value="AU">Australia</option>
+        </select>
+        <small class="note">All fields marked * are required.</small>
+      </div>
+
+      <button type="submit" id="submitBtn">Create account</button>
+      <div id="formResult" class="full" aria-live="polite"></div>
+    </form>
+  </div>
+
+  <script>
+    // ------- Helpers & element refs -------
+    const form = document.getElementById('signupForm');
+    const firstName = document.getElementById('firstName');
+    const email = document.getElementById('email');
+    const phone = document.getElementById('phone');
+    const age = document.getElementById('age');
+    const password = document.getElementById('password');
+    const confirmPassword = document.getElementById('confirmPassword');
+    const formResult = document.getElementById('formResult');
+
+    const err = id => document.getElementById(id + 'Error');
+
+    // Regexes
+    const emailRe = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    const phoneRe = /^[6-9]\d{9}$/; // India-style 10-digit starting 6-9
+    const strongPwdRe = /^(?=.*[A-Z])(?=.*\d)(?=.*[!@#$%^&*()_\-+=\[\]{};':"\\|,.<>\/?]).{8,}$/;
+
+    // Utility to show error
+    function showError(inputEl, message) {
+      inputEl.classList.add('error');
+      err(inputEl.id).textContent = message;
+    }
+
+    function clearError(inputEl) {
+      inputEl.classList.remove('error');
+      err(inputEl.id).textContent = '';
+    }
+
+    // ------- Field validation functions -------
+    function validateFirstName() {
+      clearError(firstName);
+      const val = firstName.value.trim();
+      if (!val) {
+        showError(firstName, 'First name is required.');
+        return false;
+      }
+      if (val.length < 2) {
+        showError(firstName, 'Must be at least 2 characters.');
+        return false;
+      }
+      return true;
+    }
+
+    function validateEmail() {
+      clearError(email);
+      const val = email.value.trim();
+      if (!val) {
+        showError(email, 'Email is required.');
+        return false;
+      }
+      if (!emailRe.test(val)) {
+        showError(email, 'Enter a valid email address.');
+        return false;
+      }
+      return true;
+    }
+
+    function validatePhone() {
+      clearError(phone);
+      const val = phone.value.replace(/\s+/g, '');
+      if (!val) {
+        showError(phone, 'Phone number is required.');
+        return false;
+      }
+      if (!phoneRe.test(val)) {
+        showError(phone, 'Enter a valid 10-digit phone number starting with 6-9.');
+        return false;
+      }
+      return true;
+    }
+
+    function validateAge() {
+      clearError(age);
+      const v = Number(age.value);
+      if (!age.value) {
+        showError(age, 'Age is required.');
+        return false;
+      }
+      if (!Number.isInteger(v) || v < 13 || v > 120) {
+        showError(age, 'Enter a valid age (13 - 120).');
+        return false;
+      }
+      return true;
+    }
+
+    function validatePassword() {
+      clearError(password);
+      const val = password.value;
+      if (!val) {
+        showError(password, 'Password is required.');
+        return false;
+      }
+      if (!strongPwdRe.test(val)) {
+        showError(password, 'Password must have uppercase, number and special character.');
+        return false;
+      }
+      return true;
+    }
+
+    function validateConfirmPassword() {
+      clearError(confirmPassword);
+      if (!confirmPassword.value) {
+        showError(confirmPassword, 'Please confirm your password.');
+        return false;
+      }
+      if (confirmPassword.value !== password.value) {
+        showError(confirmPassword, 'Passwords do not match.');
+        return false;
+      }
+      return true;
+    }
+
+    // ------- Live validation (on input / blur) -------
+    firstName.addEventListener('blur', validateFirstName);
+    email.addEventListener('blur', validateEmail);
+    phone.addEventListener('blur', validatePhone);
+    age.addEventListener('blur', validateAge);
+    password.addEventListener('input', () => {
+      // show live strength-ish feedback
+      if (password.value.length >= 8 && strongPwdRe.test(password.value)) {
+        clearError(password);
+      } else {
+        // don't spam message while typing; only show subtle suggestion
+        document.getElementById('passwordError').textContent = '';
+      }
+      
+    });
+    confirmPassword.addEventListener('blur', validateConfirmPassword);
+
+    // also prevent non-numeric in phone field
+    phone.addEventListener('input', (e) => {
+      e.target.value = e.target.value.replace(/[^\d]/g, '').slice(0, 10);
+    });
+
+    // ------- Submit handler -------
+    form.addEventListener('submit', function (e) {
+      e.preventDefault(); // stop native submission
+
+      // Clear previous overall result
+      formResult.textContent = '';
+      formResult.className = '';
+
+      // Validate all
+      const isValid =
+        validateFirstName() &
+        validateEmail() &
+        validatePhone() &
+        validateAge() &
+        validatePassword() &
+        validateConfirmPassword();
+
+      // Note: using bitwise & to ensure all validators run (so user sees all errors)
+
+      if (!isValid) {
+        formResult.textContent = 'Please fix the errors above and try again.';
+        formResult.className = 'errorMsg';
+        formResult.focus?.();
+        return;
+      }
+
+      // Create a data object (would send to server in real app)
+      const data = {
+        firstName: firstName.value.trim(),
+        lastName: document.getElementById('lastName').value.trim(),
+        email: email.value.trim(),
+        phone: phone.value.trim(),
+        age: Number(age.value),
+        country: document.getElementById('country').value || null,
+      };
+
+      // For demo: show success message and the data (but do not show password)
+      formResult.innerHTML = '<div class="successMsg">Account created successfully!</div><pre style="white-space:pre-wrap;margin-top:8px;">' + JSON.stringify(data, null, 2) + '</pre>';
+
+      // Reset form after success (optional)
+      form.reset();
+      // remove error classes if any
+      [firstName, email, phone, age, password, confirmPassword].forEach(clearError);
+    });
+  </script>
+</body>
+</html>
+
